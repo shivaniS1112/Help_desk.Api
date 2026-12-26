@@ -1,10 +1,15 @@
 ﻿using Help_desk.Api.Entities;
 using Microsoft.EntityFrameworkCore;
-
+using Help_desk.Api.Services;
 namespace Help_desk.Api.Data;
 
-public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+public class AppDbContext(DbContextOptions<AppDbContext> options , CurrentUser currentUser) : DbContext(options)
 {
+    private int TenantId = currentUser.TenantId;
+    private int UserId = currentUser.UserId;
+
+    private bool IsEmployee => currentUser.IsEmployee;
+
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<User> Users => Set<User>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
@@ -38,6 +43,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             e.HasOne<Ticket>().WithMany().HasForeignKey(x => x.TicketId);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
         });
+
+        b.Entity<Ticket>().HasQueryFilter(t =>
+            t.TenantId == TenantId && (!IsEmployee || t.CreatedById == UserId)
+        );
+
+        b.Entity<TicketComment>().HasQueryFilter(c => c.TenantId == TenantId
+        );
 
         // Avoids SQL Server's "multiple cascade paths" error
         foreach (var fk in b.Model.GetEntityTypes().SelectMany(t => t.GetForeignKeys()))

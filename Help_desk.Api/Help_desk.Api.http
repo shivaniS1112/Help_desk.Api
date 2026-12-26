@@ -1,6 +1,15 @@
-@Help_desk.Api_HostAddress = http://localhost:5043
+@host = https://localhost:5043
 
-GET {{Help_desk.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+# @name login
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "sakshi@gmail.com",
+  "password": "abcd@2026"
+}
 
 ###
+
+GET {{host}}/api/tickets
+Authorization: Bearer {{login.response.body.$.accessToken}}

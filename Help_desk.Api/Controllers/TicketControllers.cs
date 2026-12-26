@@ -1,9 +1,10 @@
 ﻿using Help_desk.Api.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-
+using Microsoft.AspNetCore.Authorization;
 namespace Help_desk.Api.Controllers;
 
+[Authorize]
 [ApiController]
 [Route("api/tickets")]
 public class TicketsController : ControllerBase
