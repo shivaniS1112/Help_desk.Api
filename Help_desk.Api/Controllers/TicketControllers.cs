@@ -2,6 +2,10 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authorization;
+using Help_desk.Api.DTOs;
+using Help_desk.Api.Entities;
+using Help_desk.Api.Services;
+
 namespace Help_desk.Api.Controllers;
 
 [Authorize]
@@ -10,11 +14,13 @@ namespace Help_desk.Api.Controllers;
 public class TicketsController : ControllerBase
 {
     private readonly AppDbContext _db;
+    private readonly CurrentUser _currentUser;
 
     // Dependency injection happens here
-    public TicketsController(AppDbContext db)
+    public TicketsController(AppDbContext db,CurrentUser currentUser)
     {
         _db = db;
+        _currentUser = currentUser;
     }
 
     [HttpGet]
@@ -27,5 +33,24 @@ public class TicketsController : ControllerBase
             .ToListAsync();
 
         return Ok(tickets);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Create(CreateTicketRequest request)
+    {
+        var ticket = new Ticket
+        {
+            TenantId = _currentUser.TenantId,
+            CreatedById = _currentUser.UserId,
+            Title = request.Title.Trim(),
+            Description = request.description.Trim(),
+            Priority = request.Priority,
+            Status = TicketStatus.Open
+        };
+
+        _db.Tickets.Add(ticket);
+        await _db.SaveChangesAsync();
+
+        return StatusCode(201, new { ticket.Id });
     }
 }
