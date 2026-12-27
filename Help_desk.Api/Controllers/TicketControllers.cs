@@ -53,4 +53,46 @@ public class TicketsController : ControllerBase
 
         return StatusCode(201, new { ticket.Id });
     }
+
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> GetById(int id)
+    {
+        var ticket = await _db.Tickets.AsNoTracking()
+            .FirstOrDefaultAsync(t => t.Id == id);
+
+        return ticket is null ? NotFound() : Ok(ticket);
+    }
+
+    [Authorize(Roles = "Admin,Agent")]
+    [HttpPatch("{id:int}/status")]
+    public async Task<IActionResult> UpdateStatus(int id, UpdateStatusRequest request)
+    {
+        var ticket = await _db.Tickets.FirstOrDefaultAsync(t => t.Id == id);
+        if (ticket is null) return NotFound();
+
+        var newStatus = request.Status!.Value;
+
+        // Open -> InProgress -> Resolved -> Closed
+        var allowed = (ticket.Status, newStatus) is
+            (TicketStatus.Open, TicketStatus.InProgress) or
+            (TicketStatus.InProgress, TicketStatus.Resolved) or
+            (TicketStatus.Resolved, TicketStatus.Closed);
+
+        if (!allowed)
+            return BadRequest(new { message = $"Cannot change {ticket.Status} to {newStatus}." });
+
+        ticket.Status = newStatus;
+        ticket.UpdatedAt = DateTime.UtcNow;
+
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(new { message = "Ticket was changed by someone else. Reload it." });
+        }
+
+        return NoContent();
+    }
 }
