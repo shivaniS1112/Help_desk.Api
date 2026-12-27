@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Help_desk.Api.DTOs;
 using Help_desk.Api.Entities;
 using Help_desk.Api.Services;
+using Help_desk.Api.Repositories;
 
 namespace Help_desk.Api.Controllers;
 
@@ -13,26 +14,28 @@ namespace Help_desk.Api.Controllers;
 [Route("api/tickets")]
 public class TicketsController : ControllerBase
 {
-    private readonly AppDbContext _db;
+    //commented because we are using repositories now
+    //private readonly AppDbContext _db;
     private readonly CurrentUser _currentUser;
 
+    private readonly ITicketRepository _tickets;
+
     // Dependency injection happens here
-    public TicketsController(AppDbContext db,CurrentUser currentUser)
+    public TicketsController(ITicketRepository tickets ,CurrentUser currentUser)
     {
-        _db = db;
+        _tickets = tickets;
         _currentUser = currentUser;
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll(TicketStatus status,string? search,int page =1,int pageSize=20)
     {
-        var tickets = await _db.Tickets
-            .AsNoTracking()
-            .OrderByDescending(t => t.CreatedAt)
-            .Take(20)
-            .ToListAsync();
+        page = Math.Clamp(page, 1, 10000);
+        pageSize = Math.Clamp(pageSize, 1, 100);
 
-        return Ok(tickets);
+        var (items, total) = await _tickets.SearchAsync(status, search, page, pageSize);
+
+        return Ok(new {total,page,pageSize,items});
     }
 
     [HttpPost]
@@ -48,8 +51,8 @@ public class TicketsController : ControllerBase
             Status = TicketStatus.Open
         };
 
-        _db.Tickets.Add(ticket);
-        await _db.SaveChangesAsync();
+        _tickets.Add(ticket);
+        await _tickets.SaveChangesAsync();
 
         return StatusCode(201, new { ticket.Id });
     }
@@ -57,8 +60,7 @@ public class TicketsController : ControllerBase
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id)
     {
-        var ticket = await _db.Tickets.AsNoTracking()
-            .FirstOrDefaultAsync(t => t.Id == id);
+        var ticket = await _tickets.GetByIdAsync(id);
 
         return ticket is null ? NotFound() : Ok(ticket);
     }
@@ -67,7 +69,7 @@ public class TicketsController : ControllerBase
     [HttpPatch("{id:int}/status")]
     public async Task<IActionResult> UpdateStatus(int id, UpdateStatusRequest request)
     {
-        var ticket = await _db.Tickets.FirstOrDefaultAsync(t => t.Id == id);
+        var ticket = await _tickets.GetByIdAsync(id);
         if (ticket is null) return NotFound();
 
         var newStatus = request.Status!.Value;
@@ -86,7 +88,7 @@ public class TicketsController : ControllerBase
 
         try
         {
-            await _db.SaveChangesAsync();
+            await _tickets.SaveChangesAsync();
         }
         catch (DbUpdateConcurrencyException)
         {
