@@ -5,8 +5,8 @@ POST {{host}}/api/auth/login
 Content-Type: application/json
 
 {
-  "email": "sakshi@gmail.com",
-  "password": "abcd@2026"
+  "email": "**********",
+  "password": "*********"
 }
 
 ###
